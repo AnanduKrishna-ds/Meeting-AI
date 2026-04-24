@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Meeting AI</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background: #0f172a;
+            color: #e2e8f0;
+            min-height: 100vh;
+            padding: 40px 20px;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            text-align: center;
+            font-size: 2rem;
+            margin-bottom: 8px;
+            color: #7c3aed;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #94a3b8;
+            margin-bottom: 40px;
+        }
+
+        .upload-box {
+            background: #1e293b;
+            border: 2px dashed #7c3aed;
+            border-radius: 12px;
+            padding: 40px;
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        .upload-box input[type="file"] {
+            display: none;
+        }
+
+        .upload-label {
+            cursor: pointer;
+            color: #7c3aed;
+            font-size: 1.1rem;
+        }
+
+        .file-name {
+            margin-top: 10px;
+            color: #94a3b8;
+            font-size: 0.9rem;
+        }
+
+        .analyze-btn {
+            width: 100%;
+            padding: 14px;
+            background: #7c3aed;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 1.1rem;
+            cursor: pointer;
+            margin-bottom: 30px;
+        }
+
+        .analyze-btn:hover { background: #6d28d9; }
+        .analyze-btn:disabled { background: #475569; cursor: not-allowed; }
+
+        .loading {
+            text-align: center;
+            color: #7c3aed;
+            display: none;
+            margin-bottom: 20px;
+        }
+
+        .results { display: none; }
+
+        .section {
+            background: #1e293b;
+            border-radius: 12px;
+            padding: 24px;
+            margin-bottom: 20px;
+        }
+
+        .section h2 {
+            font-size: 1.1rem;
+            color: #7c3aed;
+            margin-bottom: 16px;
+        }
+
+        .section p {
+            color: #cbd5e1;
+            line-height: 1.6;
+        }
+
+        .item {
+            background: #0f172a;
+            border-left: 3px solid #7c3aed;
+            padding: 10px 14px;
+            border-radius: 4px;
+            margin-bottom: 8px;
+            color: #cbd5e1;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎙️ Meeting AI</h1>
+        <p class="subtitle">Upload a meeting recording and get instant insights</p>
+
+        <div class="upload-box">
+            <label class="upload-label" for="audioFile">
+                📁 Click to upload audio file
+            </label>
+            <input type="file" id="audioFile" accept="audio/*">
+            <p class="file-name" id="fileName">No file selected</p>
+        </div>
+
+        <button class="analyze-btn" id="analyzeBtn" onclick="analyzeMeeting()">
+            🚀 Analyze Meeting
+        </button>
+
+        <div class="loading" id="loading">
+            ⏳ Analyzing your meeting... this may take a minute
+        </div>
+
+        <div class="results" id="results">
+            <div class="section">
+                <h2>📄 Transcript</h2>
+                <p id="transcript"></p>
+            </div>
+            <div class="section">
+                <h2>✅ Action Items</h2>
+                <div id="actionItems"></div>
+            </div>
+            <div class="section">
+                <h2>🎯 Key Decisions</h2>
+                <div id="keyDecisions"></div>
+            </div>
+            <div class="section">
+                <h2>🔄 Follow Ups</h2>
+                <div id="followUps"></div>
+            </div>
+        </div>
+        <div class="chat-section" id="chatSection" style="display: none;">
+            <div class="section">
+        <h2>💬 Ask About Your Meeting</h2>
+        <input type="text" id="questionInput" placeholder="Ask a question about the meeting..." 
+               style="width:100%; padding:12px; border-radius:8px; border:none; 
+                      background:#0f172a; color:#e2e8f0; margin-bottom:10px; font-size:1rem;">
+        <button class="analyze-btn" onclick="askQuestion()">Ask</button>
+                <div id="answerBox" style="display:none;" class="section">
+            <p id="answerText"></p>
+            </div>
+        </div>
+        </div>
+    </div>
+
+    <script>
+        // show file name when selected
+        document.getElementById('audioFile').addEventListener('change', function() {
+            const fileName = this.files[0] ? this.files[0].name : 'No file selected'
+            document.getElementById('fileName').textContent = fileName
+        })
+
+        async function analyzeMeeting() {
+            const fileInput = document.getElementById('audioFile')
+            const file = fileInput.files[0]
+
+            if (!file) {
+                alert('Please select an audio file first!')
+                return
+            }
+
+            // show loading
+            document.getElementById('loading').style.display = 'block'
+            document.getElementById('results').style.display = 'none'
+            document.getElementById('chatSection').style.display = 'block'
+            document.getElementById('analyzeBtn').disabled = true
+
+            // send to backend
+            const formData = new FormData()
+            formData.append('file', file)
+
+            try {
+                const response = await fetch('http://127.0.0.1:8000/analyze', {
+                    method: 'POST',
+                    body: formData
+                })
+
+                const data = await response.json()
+
+                // fill transcript
+                document.getElementById('transcript').textContent = data.transcript
+
+                // fill action items
+                document.getElementById('actionItems').innerHTML = 
+                    data.action_items.map(item => `<div class="item">${item}</div>`).join('')
+
+                // fill key decisions
+                document.getElementById('keyDecisions').innerHTML = 
+                    data.key_decisions.map(item => `<div class="item">${item}</div>`).join('')
+
+                // fill follow ups
+                document.getElementById('followUps').innerHTML = 
+                    data.follow_ups.map(item => `<div class="item">${item}</div>`).join('')
+
+                // show results
+                document.getElementById('results').style.display = 'block'
+
+            } catch (error) {
+                alert('Something went wrong! Make sure the backend is running.')
+                console.error(error)
+            } finally {
+                document.getElementById('loading').style.display = 'none'
+                document.getElementById('analyzeBtn').disabled = false
+            }
+        }
+        async function askQuestion() {
+        const question = document.getElementById('questionInput').value
+            if (!question) { alert('Please type a question!'); return }
+    
+                const response = await fetch('http://127.0.0.1:8000/chat', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ question: question })
+        })
+
+                const data = await response.json()
+                document.getElementById('answerText').textContent = data.answer
+                document.getElementById('answerBox').style.display = 'block'
+        }
+    </script>
+</body>
+</html>
